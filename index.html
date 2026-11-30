@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adventní kalendář pro tebe</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            forest: {
+              950: '#0b1f1a',
+              900: '#102a23',
+              800: '#173b31',
+              700: '#215143',
+            },
+            cream: {
+              50: '#fdfaf4',
+              100: '#f8f1e3',
+              200: '#efe2c8',
+              300: '#e2cca3',
+            },
+            gold: {
+              300: '#f3d188',
+              400: '#e6b85c',
+              500: '#cf9b38',
+              600: '#a77722',
+            },
+            berry: {
+              600: '#9e2a3b',
+              700: '#7d1e2c',
+            },
+          },
+          boxShadow: {
+            cozy: '0 14px 34px -10px rgba(11, 31, 26, 0.35)',
+            door: '0 8px 20px -6px rgba(11, 31, 26, 0.4)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Jemné padání sněhu na pozadí bez blokování kliknutí */
+    @keyframes snowfall {
+      0% {
+        transform: translate3d(0, -10vh, 0) rotate(0deg);
+        opacity: 0;
+      }
+      15% {
+        opacity: 0.75;
+      }
+      85% {
+        opacity: 0.75;
+      }
+      100% {
+        transform: translate3d(28px, 108vh, 0) rotate(360deg);
+        opacity: 0;
+      }
+    }
+
+    .snowflake {
+      position: fixed;
+      top: -12vh;
+      pointer-events: none;
+      z-index: 1;
+      color: rgba(253, 250, 244, 0.72);
+      user-select: none;
+      animation-name: snowfall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+
+    /* Animace otevření modálního okna */
+    @keyframes modalPop {
+      0% {
+        opacity: 0;
+        transform: scale(0.95) translateY(8px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .modal-pop {
+      animation: modalPop 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Jemný efekt karet okének */
+    .door-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .door-card:hover {
+      transform: translateY(-3px);
+    }
+
+    /* Vlastní decentní posuvník pro modální okna */
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(239, 226, 200, 0.45);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(167, 119, 34, 0.55);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-forest-950 via-forest-900 to-forest-800 text-cream-50 font-sans antialiased selection:bg-gold-400 selection:text-forest-950 overflow-x-hidden">
+  <!-- Kontejner pro sněhové vločky -->
+  <div id="snow-container" aria-hidden="true"></div>
+
+  <!-- Toast notifikace (místo alert()) -->
+  <div
+    id="toast-message"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl bg-forest-950/95 text-cream-50 border border-gold-400/60 px-4 py-3 text-sm shadow-2xl backdrop-blur-md"
+  ></div>
+
+  <!-- Hlavní obal aplikace -->
+  <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+    <!-- Horní lišta s ovládáním režimu náhledu a úprav -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-gold-400/20">
+      <div class="flex items-center gap-3">
+        <div class="h-11 w-11 rounded-2xl bg-gold-400/15 border border-gold-400/40 flex items-center justify-center text-gold-300 shadow-inner">
+          <!-- Vánoční hvězda / vločka SVG -->
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v20M4.93 4.93l14.14 14.14M2 12h20M4.93 19.07L19.07 4.93" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </div>
+        <div>
+          <p class="text-xs uppercase tracking-[0.2em] text-gold-300/90 font-medium">
+            Prosincové překvapení • 1. 12. – 24. 12.
+          </p>
+          <p id="current-date-info" class="text-xs sm:text-sm text-cream-100/75 mt-0.5">
+            Načítám dnešní datum…
+          </p>
+        </div>
+      </div>
+
+      <!-- Přepínače režimu náhledu a úprav -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button
+          id="btn-toggle-preview"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium border transition cursor-pointer bg-forest-800/80 hover:bg-forest-700 text-cream-100 border-gold-400/35"
+          title="Umožní otevřít kterékoli okénko bez ohledu na datum"
+        >
+          <svg class="w-4 h-4 text-gold-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+          <span id="preview-mode-label">Náhled všech dnů: Vypnuto</span>
+        </button>
+
+        <button
+          id="btn-open-editor"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer bg-gold-400 hover:bg-gold-300 text-forest-950 shadow-md"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+          </svg>
+          <span>Upravit kalendář</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hlavní úvodní karta -->
+    <section class="mt-6 sm:mt-8 rounded-3xl bg-cream-50 text-forest-900 p-6 sm:p-10 shadow-cozy border border-gold-400/40 relative overflow-hidden">
+      <!-- Dekorativní zlatý rohový akcent -->
+      <div class="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-gold-400/15 blur-2xl"></div>
+
+      <div class="relative flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+        <div class="max-w-2xl">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-berry-600/10 text-berry-700 border border-berry-600/20 px-3 py-1 text-xs font-semibold tracking-wide">
+            <span>✦</span> Každý den jedno malé zastavení
+          </span>
+          <h1 id="calendar-title" class="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-forest-950 mt-3 leading-[1.05]">
+            Adventní kalendář pro tebe
+          </h1>
+          <p id="calendar-subtitle" class="mt-3 text-sm sm:text-base text-forest-800/85 leading-relaxed">
+            Každý prosincový den od 1. do 24. prosince se ti odemkne jedno okénko plné hlasovek, společných vzpomínek, poukazů i milých vzkazů.
+          </p>
+        </div>
+
+        <!-- Přehled otevřených okének a aktivního stavu -->
+        <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+          <div class="bg-cream-100 px-4 py-2.5 rounded-2xl border border-cream-300 shadow-xs">
+            <span class="text-forest-800/70 block text-xs">Otevřeno okének</span>
+            <span class="font-bold text-lg text-forest-950"><span id="opened-count">0</span> / 24</span>
+          </div>
+          <div id="preview-banner-badge" class="hidden items-center gap-1.5 bg-berry-600/10 text-berry-700 border border-berry-600/30 px-3.5 py-2.5 rounded-2xl font-medium">
+            <span>Režim náhledu: všechna okénka jsou odemčena</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Legenda typů překvapení -->
+      <div class="mt-6 pt-5 border-t border-cream-200 flex flex-wrap gap-x-6 gap-y-2 text-xs sm:text-sm text-forest-800/80">
+        <div class="flex items-center gap-2">
+          <span class="h-2.5 w-2.5 rounded-full bg-forest-700"></span>
+          <span>Hlasovka &amp; vzkaz</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="h-2.5 w-2.5 rounded-full bg-gold-500"></span>
+          <span>Poukaz</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="h-2.5 w-2.5 rounded-full bg-berry-600"></span>
+          <span>Společná fotka</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mřížka 24 adventních okének -->
+    <main class="mt-7 sm:mt-9">
+      <div id="calendar-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5 sm:gap-5">
+        <!-- Okénka 1–24 se vykreslí pomocí JavaScriptu -->
+      </div>
+    </main>
+
+    <!-- Patříčka s užitečnou poznámkou -->
+    <footer class="mt-12 pt-6 border-t border-gold-400/15 text-center text-xs sm:text-sm text-cream-100/65 space-y-1">
+      <p>
+        Otevřená okénka a vlastní úpravy se ukládají v tomto prohlížeči. Pro přenos mezi zařízeními použijte v editoru Export / Import JSON.
+      </p>
+      <p class="text-cream-100/45">
+        Krásný adventní čas • 1. 12. – 24. 12.
+      </p>
+    </footer>
+  </div>
+
+  <!-- MODÁLNÍ OKNO PRO PROHLÍŽENÍ OTEVŘENÉHO OKÉNKA -->
+  <div
+    id="door-modal"
+    class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-forest-950/75 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="door-modal-title"
+  >
+    <div class="modal-pop relative w-full max-w-2xl max-h-[90vh] overflow-y-auto custom-scroll rounded-3xl bg-cream-50 text-forest-900 shadow-2xl border-2 border-gold-400/60 p-6 sm:p-8">
+      <!-- Tlačítko zavření -->
+      <button
+        id="btn-close-door"
+        type="button"
+        aria-label="Zavřít okénko"
+        class="absolute top-4 right-4 h-10 w-10 rounded-full bg-cream-200/80 hover:bg-cream-300 text-forest-900 flex items-center justify-center transition cursor-pointer"
+      >
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <!-- Záhlaví okénka -->
+      <div class="flex flex-wrap items-center gap-2.5 pr-12">
+        <span id="door-modal-day-badge" class="inline-flex items-center rounded-full bg-forest-900 text-gold-300 px-3.5 py-1 text-xs font-bold tracking-wider uppercase">
+          1. prosince
+        </span>
+        <span id="door-modal-type-badge" class="inline-flex items-center rounded-full bg-gold-400/20 text-forest-900 border border-gold-500/40 px-3 py-1 text-xs font-semibold">
+          Hlasovka
+        </span>
+      </div>
+
+      <h2 id="door-modal-title" class="font-display text-3xl sm:text-4xl font-bold text-forest-950 mt-3 leading-tight">
+        Název okénka
+      </h2>
+
+      <!-- Dynamický obsah podle typu okénka -->
+      <div id="door-modal-body" class="mt-5 space-y-5"></div>
+
+      <!-- Spodní lišta modálního okna -->
+      <div class="mt-7 pt-5 border-t border-cream-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-prev-door"
+            type="button"
+            class="rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium bg-cream-200/70 hover:bg-cream-200 text-forest-900 transition cursor-pointer"
+          >
+            ← Předchozí
+          </button>
+          <button
+            id="btn-next-door"
+            type="button"
+            class="rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium bg-cream-200/70 hover:bg-cream-200 text-forest-900 transition cursor-pointer"
+          >
+            Další →
+          </button>
+        </div>
+
+        <button
+          id="btn-done-door"
+          type="button"
+          class="rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold bg-forest-900 hover:bg-forest-800 text-cream-50 transition cursor-pointer"
+        >
+          Zavřít okénko
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODÁLNÍ OKNO PRO ÚPRAVY KALENDÁŘE (TVŮRCE) -->
+  <div
+    id="editor-modal"
+    class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-forest-950/80 backdrop-blur-xs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="editor-modal-heading"
+  >
+    <div class="modal-pop relative w-full max-w-4xl max-h-[92vh] overflow-y-auto custom-scroll rounded-3xl bg-cream-50 text-forest-900 shadow-2xl border-2 border-gold-400/70 p-6 sm:p-8">
+      <button
+        id="btn-close-editor"
+        type="button"
+        aria-label="Zavřít editor"
+        class="absolute top-4 right-4 h-10 w-10 rounded-full bg-cream-200/80 hover:bg-cream-300 text-forest-900 flex items-center justify-center transition cursor-pointer"
+      >
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <div class="pr-12">
+        <span class="text-xs uppercase tracking-widest font-semibold text-gold-600">Režim tvůrce</span>
+        <h2 id="editor-modal-heading" class="font-display text-3xl sm:text-4xl font-bold text-forest-950 mt-1">
+          Přizpůsobení adventního kalendáře
+        </h2>
+        <p class="text-xs sm:text-sm text-forest-800/80 mt-1">
+          Upravte úvodní texty, vyberte libovolné okénko (1–24) a nastavte hlasovku, poukaz, fotku nebo osobní vzkaz.
+        </p>
+      </div>
+
+      <!-- Globální nastavení kalendáře -->
+      <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 bg-cream-100 p-4 sm:p-5 rounded-2xl border border-cream-300">
+        <div>
+          <label for="edit-global-title" class="block text-xs font-semibold uppercase tracking-wider text-forest-800 mb-1.5">
+            Hlavní nadpis kalendáře
+          </label>
+          <input
+            id="edit-global-title"
+            type="text"
+            class="w-full rounded-xl border border-cream-300 bg-white px-3.5 py-2 text-sm text-forest-950 focus:outline-none focus:ring-2 focus:ring-gold-400"
+          />
+        </div>
+        <div>
+          <label for="edit-global-subtitle" class="block text-xs font-semibold uppercase tracking-wider text-forest-800 mb-1.5">
+            Úvodní věnování / podtitulek
+          </label>
+          <input
+            id="edit-global-subtitle"
+            type="text"
+            class="w-full rounded-xl border border-cream-300 bg-white px-3.5 py-2 text-sm text-forest-950 focus:outline-none focus:ring-2 focus:ring-gold-400"
+          />
+        </div>
+      </div>
+
+      <!-- Výběr dne 1–24 k úpravě -->
+      <div class="mt-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <label for="edit-day-select" class="text-xs font-semibold uppercase tracking-wider text-forest-800">
+            Vyberte okénko k úpravě (1. – 24. prosince)
+          </label>
+          <div class="flex items-center gap-2">
+            <button
+              id="btn-editor-prev-day"
+              type="button"
+              class="rounded-lg px-2.5 py-1 text-xs font-medium bg-cream-200 hover:bg-cream-300 text-forest-900 cursor-pointer"
+            >
+              ← Předchozí den
+            </button>
+            <button
+              id="btn-editor-next-day"
+              type="button"
+              class="rounded-lg px-2.5 py-1 text-xs font-medium bg-cream-200 hover:bg-cream-300 text-forest-900 cursor-pointer"
+            >
+              Další den →
+            </button>
+          </div>
+        </div>
+
+        <select
+          id="edit-day-select"
+          class="w-full rounded-xl border border-gold-500/50 bg-white px-4 py-2.5 text-sm font-semibold text-forest-950 focus:outline-none focus:ring-2 focus:ring-gold-400"
+        >
+          <!-- Možnosti 1–24 doplní JS -->
+        </select>
+      </div>
+
+      <!-- Formulář pro konkrétní okénko -->
+      <div id="door-editor-form" class="mt-5 bg-white/80 rounded-2xl border border-cream-300 p-4 sm:p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-2">
+            <label for="edit-door-title" class="block text-xs font-semibold uppercase tracking-wider text-forest-800 mb-1.5">
+              Název překvapení
+            </label>
+            <input
+              id="edit-door-title"
+              type="text"
+              placeholder="Např. Ranní hlasovka pro hezký start"
+              class="w-full rounded-xl border border-cream-300 bg-white px-3.5 py-2 text-sm text-forest-950 focus:outline-none focus:ring-2 focus:ring-gold-400"
+            />
+          </div>
+
+          <div>
+            <label for="edit-door-type" class="block text-xs font-semibold uppercase tracking-wider text-forest-800 mb-1.5">
+              Typ okénka
+            </label>
+            <select
+              id="edit-door-type"
+              class="w-full rounded-xl border border-cream-300 bg-white px-3.5 py-2 text-sm font-medium text-forest-950 focus:outline-none focus:ring-2 focus:ring-gold-400"
+            >
+              <option value="hlasovka">Hlasovka</option>
+              <option value="poukaz">Poukaz</option>
+              <option value="fotka">Společná fotka</option>
+              <option value="vzkaz">Osobní vzkaz</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="edit-door-message" class="block text-xs font-semibold uppercase tracking-wider text-forest-800 mb-1.5">
+            Text vzkazu / přání / popis hlasovky
+          </label>
+          <textarea
+            id="edit-door-message"
+            rows="3"
+            placeholder="Napište milý vzkaz nebo text, který se zobrazí v okénku..."
+            class="w-full rounded-xl border border-cream-300 bg-white px-3.5 py-2 text-sm text-forest-950 focus:outline-none focus:ring-2 focus:ring-gold-400"
+          ></textarea>
+        </div>
+
+        <!-- Pole specifická pro typ: HLASOVKA -->
+        <div id="fields-hlasovka" class="hidden rounded-2xl bg-cream-100/90 border border-cream-300 p-4 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-forest-900">Nastavení hlasovky</p>
+          <div>
+            <label for="edit-voice-transcript" class="block text-xs font-medium text-forest-800 mb-1">
+              Text pro předčítání hlasem (česká hlasová syntéza) nebo přepis nahrávky
+            </label>
+            <textarea
+              id="edit-voice-transcript"
+              rows="2"
+              placeholder="Co má prohlížeč přečíst, pokud není nahraný vlastní zvuk..."
+              class="w-full rounded-xl border border-cream-300 bg-white px-3 py-2 text-sm text-forest-950"
+            ></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="btn-record-voice"
+              type="button"
+              class="inline-flex items-center gap-2 rounded-xl bg-berry-600 hover:bg-berry-700 text-white px-3.5 py-2 text-xs font-semibold cursor-pointer transition"
+            >
+              <span id="record-dot" class="h-2.5 w-2.5 rounded-full bg-white"></span>
+              <span id="record-voice-label">Nahrát hlasovku z mikrofonu</span>
+            </button>
+            <button
+              id="btn-clear-audio"
+              type="button"
+              class="rounded-xl bg-cream-200 hover:bg-cream-300 text-forest-900 px-3 py-2 text-xs font-medium cursor-pointer transition"
+            >
+              Smazat nahrané audio
+            </button>
+            <span id="audio-status-label" class="text-xs text-forest-800/80">Žádné nahrané audio</span>
+          </div>
+        </div>
+
+        <!-- Pole specifická pro typ: POUKAZ -->
+        <div id="fields-poukaz" class="hidden rounded-2xl bg-gold-400/10 border border-gold-500/35 p-4 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-forest-900">Nastavení poukazu</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="edit-voucher-headline" class="block text-xs font-medium text-forest-800 mb-1">
+                Hlavní nápis na poukazu
+              </label>
+              <input
+                id="edit-voucher-headline"
+                type="text"
+                placeholder="Např. Snídaně do postele"
+                class="w-full rounded-xl border border-cream-300 bg-white px-3 py-2 text-sm text-forest-950"
+              />
+            </div>
+            <div>
+              <label for="edit-voucher-validity" class="block text-xs font-medium text-forest-800 mb-1">
+                Platnost / poznámka
+              </label>
+              <input
+                id="edit-voucher-validity"
+                type="text"
+                placeholder="Např. Platí kdykoliv během prosince i ledna"
+                class="w-full rounded-xl border border-cream-300 bg-white px-3 py-2 text-sm text-forest-950"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Pole specifická pro typ: FOTKA -->
+        <div id="fields-fotka" class="hidden rounded-2xl bg-berry-600/5 border border-berry-600/20 p-4 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-forest-900">Nastavení společné fotky</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="edit-photo-url" class="block text-xs font-medium text-forest-800 mb-1">
+                Odkaz na obrázek (URL)
+              </label>
+              <input
+                id="edit-photo-url"
+                type="url"
+                placeholder="https://..."
+                class="w-full rounded-xl border border-cream-300 bg-white px-3 py-2 text-sm text-forest-950"
+              />
+            </div>
+            <div>
+              <label for="edit-photo-file" class="block text-xs font-medium text-forest-800 mb-1">
+                Nebo nahrát fotku ze zařízení
+              </label>
+              <input
+                id="edit-photo-file"
+                type="file"
+                accept="image/*"
+                class="block w-full text-xs text-forest-800 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-forest-900 file:text-cream-50 hover:file:bg-forest-800 cursor-pointer"
+              />
+            </div>
+          </div>
+          <div>
+            <label for="edit-photo-caption" class="block text-xs font-medium text-forest-800 mb-1">
+              Popisek pod fotografií
+            </label>
+            <input
+              id="edit-photo-caption"
+              type="text"
+              placeholder="Např. Zimní procházka se svařákem"
+              class="w-full rounded-xl border border-cream-300 bg-white px-3 py-2 text-sm text-forest-950"
+            />
+          </div>
+        </div>
+
+        <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+          <button
+            id="btn-save-door"
+            type="button"
+            class="rounded-xl bg-forest-900 hover:bg-forest-800 text-cream-50 font-semibold px-5 py-2.5 text-xs sm:text-sm cursor-pointer transition"
+          >
+            Uložit změny tohoto okénka
+          </button>
+
+          <button
+            id="btn-preview-current-door"
+            type="button"
+            class="rounded-xl bg-gold-400 hover:bg-gold-300 text-forest-950 font-semibold px-4 py-2.5 text-xs sm:text-sm cursor-pointer transition"
+          >
+            Vyzkoušet otevření okénka
+          </button>
+        </div>
+      </div>
+
+      <!-- Správa dat: Export / Import JSON a reset -->
+      <div class="mt-6 pt-5 border-t border-cream-300 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            id="btn-export-json"
+            type="button"
+            class="rounded-xl bg-cream-200 hover:bg-cream-300 text-forest-950 font-medium px-4 py-2 text-xs sm:text-sm cursor-pointer transition"
+          >
+            Exportovat JSON
+          </button>
+
+          <label
+            for="input-import-json"
+            class="rounded-xl bg-cream-200 hover:bg-cream-300 text-forest-950 font-medium px-4 py-2 text-xs sm:text-sm cursor-pointer transition inline-flex items-center"
+          >
+            Importovat JSON
+          </label>
+          <input id="input-import-json" type="file" accept="application/json,.json" class="hidden" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            id="btn-reset-opened"
+            type="button"
+            class="rounded-xl border border-forest-800/25 hover:bg-cream-200/70 text-forest-800 font-medium px-3.5 py-2 text-xs sm:text-sm cursor-pointer transition"
+          >
+            Vynulovat otevřená okénka
+          </button>
+
+          <button
+            id="btn-reset-defaults"
+            type="button"
+            class="rounded-xl border border-berry-600/35 hover:bg-berry-600/10 text-berry-700 font-medium px-3.5 py-2 text-xs sm:text-sm cursor-pointer transition"
+          >
+            Obnovit výchozí obsah
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Klíče pro trvalé uložení v localStorage
+    const STORAGE_KEYS = {
+      CONFIG: 'advent_kalendar_config_v1',
+      OPENED: 'advent_kalendar_opened_v1',
+      REDEEMED: 'advent_kalendar_redeemed_v1',
+    };
+
+    const TYPE_LABELS = {
+      hlasovka: 'Hlasovka',
+      poukaz: 'Poukaz',
+      fotka: 'Společná fotka',
+      vzkaz: 'Osobní vzkaz',
+    };
+
+    // Výchozí 24 okének (1. 12. – 24. 12.) s pestrými nápady
+    const DEFAULT_DOORS = [
+      {
+        day: 1,
+        type: 'hlasovka',
+        title: 'První prosincové ráno',
+        message: 'Začínáme! Ať ti dnešní den přinese klid, dobrou kávu a radost z maličkostí.',
+        voiceTranscript: 'Ahoj! Je první prosince a náš adventní kalendář právě začíná. Přeju ti krásný a klidný den.',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 2,
+        type: 'poukaz',
+        title: 'Snídaně do postele',
+        message: 'Žádné spěchání z peřin – o všechno se postarám.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: 'Poukaz na snídani do postele',
+        voucherValidity: 'Platí o libovolném víkendu nebo klidném ránu',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 3,
+        type: 'fotka',
+        title: 'Naše oblíbená vzpomínka',
+        message: 'Když se podívám na tuhle fotku, hned mám lepší den.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: 'https://placehold.co/900x560/173b31/f3d188?text=Spolecna+vzpominka+%E2%9C%A6+3.+12.',
+        photoCaption: 'Chvíle, na které se krásně vzpomíná',
+      },
+      {
+        day: 4,
+        type: 'vzkaz',
+        title: 'Malý vzkaz pro radost',
+        message: 'Děkuju za každý společný smích, oporu i obyčejné večery, kdy nemusíme vůbec nikam spěchat.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 5,
+        type: 'poukaz',
+        title: 'Večer bez mobilů u filmu',
+        message: 'Ty vybíráš film i občerstvení, já chystám deku.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: 'Poukaz na filmový večer pod dekou',
+        voucherValidity: 'Kdykoliv si řekneš',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 6,
+        type: 'hlasovka',
+        title: 'Mikulášská hlasovka',
+        message: 'Posílám ti malou nadílku dobré nálady přímo do uší.',
+        voiceTranscript: 'Šťastného Mikuláše! Doufám, že jsi byl letos hodný a užiješ si dnešní den naplno.',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 7,
+        type: 'vzkaz',
+        title: 'Co na tobě miluju',
+        message: 'Tvůj smysl pro humor, laskavost a to, jak dokážeš rozzářit i zamračený den.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 8,
+        type: 'fotka',
+        title: 'Zimní nálada',
+        message: 'Ještě chvilku a svařák nebo horká čokoláda budou chutnat ještě o něco lépe.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: 'https://placehold.co/900x560/215143/fdfaf4?text=Zimni+chvile+%E2%9C%A6+8.+12.',
+        photoCaption: 'Těším se na další společné výlety',
+      },
+      {
+        day: 9,
+        type: 'poukaz',
+        title: 'Uvolňující masáž zad a šíje',
+        message: 'Patnáct nebo dvacet minut jen pro tvůj odpočinek.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: 'Poukaz na domácí masáž',
+        voucherValidity: 'Platí kdykoliv po náročném dni',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 10,
+        type: 'hlasovka',
+        title: 'Krátké povzbuzení uprostřed týdne',
+        message: 'Kdyby toho bylo dneska moc, zastav se a nadechni.',
+        voiceTranscript: 'Jen ti chci připomenout, jak moc toho zvládáš. Jsem tu pro tebe.',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 11,
+        type: 'vzkaz',
+        title: 'Naše společné plány',
+        message: 'Už teď se těším na všechna místa, kam se spolu v příštím roce podíváme.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 12,
+        type: 'poukaz',
+        title: 'Horký nápoj podle tvého přání',
+        message: 'Svařák, punč, matchu, kakao nebo čaj – stačí říct.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: 'Poukaz na zimní nápoj s obsluhou',
+        voucherValidity: 'Platí okamžitě',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 13,
+        type: 'fotka',
+        title: 'Momentka, která zahřeje',
+        message: 'Někdy stačí jeden snímek a vrátí všechny emoce zpět.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: 'https://placehold.co/900x560/9e2a3b/fdfaf4?text=Nase+vzpominka+%E2%9C%A6+13.+12.',
+        photoCaption: 'Tahle chvíle má v mém srdci pevné místo',
+      },
+      {
+        day: 14,
+        type: 'vzkaz',
+        title: 'Třetí adventní neděle v klidu',
+        message: 'Zapal si svíčku, zpomal a dopřej si chvilku ticha jen pro sebe.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 15,
+        type: 'hlasovka',
+        title: 'Hlasovka na dobré ráno / večer',
+        message: 'Pusť si mě, ať zrovna snídáš nebo usínáš.',
+        voiceTranscript: 'Posílám ti velké objetí. Jsem rád, že tě mám.',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 16,
+        type: 'poukaz',
+        title: 'Procházka jen my dva',
+        message: 'Vezmeme si teplé boty a půjdeme se projít bez spěchu.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: 'Poukaz na zimní procházku',
+        voucherValidity: 'Kdykoliv bude hezky',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 17,
+        type: 'vzkaz',
+        title: 'Malé poděkování',
+        message: 'Děkuju za trpělivost, porozumění a za to, že jsi to ty.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 18,
+        type: 'fotka',
+        title: 'Vzpomínka na smích',
+        message: 'Věřím, že se takhle brzy zase zasmějeme.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: 'https://placehold.co/900x560/102a23/e6b85c?text=Spolecny+usmev+%E2%9C%A6+18.+12.',
+        photoCaption: 'Nejlepší společnost na světě',
+      },
+      {
+        day: 19,
+        type: 'poukaz',
+        title: 'Sladká odměna dle výběru',
+        message: 'Cukroví, zákusek nebo čokoláda – dneska se nepočítá.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: 'Poukaz na sladké potěšení',
+        voucherValidity: 'Platí kdykoliv',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 20,
+        type: 'hlasovka',
+        title: 'Odpočet se blíží ke konci',
+        message: 'Už jen pár dní do Štědrého dne!',
+        voiceTranscript: 'Vánoce už klepou na dveře. Užij si tenhle kouzelný čas.',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 21,
+        type: 'vzkaz',
+        title: 'Čtvrtý adventní zastavení',
+        message: 'Ať je tvůj domov plný světla, pohody a blízkých lidí.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 22,
+        type: 'fotka',
+        title: 'Předvánoční těšení',
+        message: 'Ještě chvilka a rozbalíme si dárky i společný čas.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: 'https://placehold.co/900x560/7d1e2c/f3d188?text=Predvanocni+cas+%E2%9C%A6+22.+12.',
+        photoCaption: 'Těším se na společné svátky',
+      },
+      {
+        day: 23,
+        type: 'poukaz',
+        title: 'Předvánoční úleva od povinností',
+        message: 'Dneska převezmu část drobností, abys měl/a klid na sebe.',
+        voiceTranscript: '',
+        audioDataUrl: '',
+        voucherHeadline: 'Poukaz na klidný předvánoční den',
+        voucherValidity: 'Platí 23. 12. nebo kdykoliv bude potřeba',
+        photoUrl: '',
+        photoCaption: '',
+      },
+      {
+        day: 24,
+        type: 'hlasovka',
+        title: 'Krásné Vánoce!',
+        message: 'Přeju ti kouzelný Štědrý den plný lásky, zdraví a radosti.',
+        voiceTranscript: 'Krásné a požehnané Vánoce! Děkuju, že jsi součástí mého života.',
+        audioDataUrl: '',
+        voucherHeadline: '',
+        voucherValidity: '',
+        photoUrl: '',
+        photoCaption: '',
+      },
+    ];
+
+    const DEFAULT_CONFIG = {
+      title: 'Adventní kalendář pro tebe',
+      subtitle:
+        'Každý prosincový den od 1. do 24. prosince se ti odemkne jedno okénko plné hlasovek, společných vzpomínek, poukazů i milých vzkazů.',
+      doors: DEFAULT_DOORS,
+    };
+
+    // Stav aplikace
+    let config = loadConfig();
+    let openedDays = new Set(loadArray(STORAGE_KEYS.OPENED));
+    let redeemedDays = new Set(loadArray(STORAGE_KEYS.REDEEMED));
+    let previewAllDays = false;
+    let activeModalDay = null;
+
+    // Stav nahrávání audia v editoru
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let pendingAudioDataUrl = null;
+    let isRecording = false;
+
+    // Pomocné funkce pro localStorage
+    function loadArray(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.map(Number).filter((n) => n >= 1 && n <= 24) : [];
+      } catch (err) {
+        console.warn('Chyba při čtení z localStorage:', err);
+        return [];
+      }
+    }
+
+    function saveArray(key, setObj) {
+      try {
+        localStorage.setItem(key, JSON.stringify(Array.from(setObj)));
+      } catch (err) {
+        console.warn('Chyba při ukládání do localStorage:', err);
+      }
+    }
+
+    function loadConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.CONFIG);
+        if (!raw) return structuredClone(DEFAULT_CONFIG);
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.doors) || parsed.doors.length !== 24) {
+          return structuredClone(DEFAULT_CONFIG);
+        }
+        return {
+          title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : DEFAULT_CONFIG.title,
+          subtitle:
+            typeof parsed.subtitle === 'string' && parsed.subtitle.trim()
+              ? parsed.subtitle.trim()
+              : DEFAULT_CONFIG.subtitle,
+          doors: parsed.doors.map((d, idx) => ({
+            ...DEFAULT_DOORS[idx],
+            ...d,
+            day: idx + 1,
+          })),
+        };
+      } catch (err) {
+        console.warn('Nepodařilo se načíst konfiguraci z localStorage:', err);
+        return structuredClone(DEFAULT_CONFIG);
+      }
+    }
+
+    function saveConfig() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(config));
+      } catch (err) {
+        console.warn('Nepodařilo se uložit konfiguraci do localStorage:', err);
+      }
+    }
+
+    // Zobrazení jemné zprávy v rohu obrazovky
+    function showToast(message) {
+      const toast = document.getElementById('toast-message');
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3400);
+    }
+
+    // Kontrola prosincového data (1. 12. až 24. 12.)
+    function getDecemberStatus() {
+      const now = new Date();
+      const month = now.getMonth(); // 0 = leden, 11 = prosinec
+      const dayOfMonth = now.getDate();
+
+      const formattedDate = now.toLocaleDateString('cs-CZ', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+
+      let maxUnlockedDay = 0;
+      if (month === 11) {
+        maxUnlockedDay = Math.min(24, Math.max(0, dayOfMonth));
+      } else if (month > 11) {
+        maxUnlockedDay = 24;
+      } else {
+        maxUnlockedDay = 0;
+      }
+
+      return { now, month, dayOfMonth, formattedDate, maxUnlockedDay };
+    }
+
+    function canOpenDay(day) {
+      if (previewAllDays) return true;
+      const { maxUnlockedDay } = getDecemberStatus();
+      return day <= maxUnlockedDay;
+    }
+
+    // Aktualizace hlavičky a statistik
+    function updateHeaderAndStats() {
+      const { formattedDate, month, maxUnlockedDay } = getDecemberStatus();
+      const dateInfoEl = document.getElementById('current-date-info');
+
+      if (month === 11 && maxUnlockedDay >= 1) {
+        dateInfoEl.textContent = `Dnes je ${formattedDate} • Odemčeno do ${maxUnlockedDay}. prosince`;
+      } else if (maxUnlockedDay === 24) {
+        dateInfoEl.textContent = `Dnes je ${formattedDate} • Všechna prosincová okénka jsou odemčena`;
+      } else {
+        dateInfoEl.textContent = `Dnes je ${formattedDate} • Kalendář se odemyká od 1. prosince`;
+      }
+
+      document.getElementById('calendar-title').textContent = config.title;
+      document.getElementById('calendar-subtitle').textContent = config.subtitle;
+      document.getElementById('opened-count').textContent = String(openedDays.size);
+
+      const previewLabel = document.getElementById('preview-mode-label');
+      const previewBtn = document.getElementById('btn-toggle-preview');
+      const previewBadge = document.getElementById('preview-banner-badge');
+
+      if (previewAllDays) {
+        previewLabel.textContent = 'Náhled všech dnů: Zapnuto';
+        previewBtn.classList.remove('bg-forest-800/80', 'text-cream-100', 'border-gold-400/35');
+        previewBtn.classList.add('bg-gold-400', 'text-forest-950', 'border-gold-300', 'font-semibold');
+        previewBadge.classList.remove('hidden');
+        previewBadge.classList.add('inline-flex');
+      } else {
+        previewLabel.textContent = 'Náhled všech dnů: Vypnuto';
+        previewBtn.classList.add('bg-forest-800/80', 'text-cream-100', 'border-gold-400/35');
+        previewBtn.classList.remove('bg-gold-400', 'text-forest-950', 'border-gold-300', 'font-semibold');
+        previewBadge.classList.add('hidden');
+        previewBadge.classList.remove('inline-flex');
+      }
+    }
+
+    // Pomocná funkce pro ikonu typu okénka
+    function getTypeIconSvg(type, sizeClass = 'w-4 h-4') {
+      if (type === 'hlasovka') {
+        return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4m-4 0h8" />
+        </svg>`;
+      }
+      if (type === 'poukaz') {
+        return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+        </svg>`;
+      }
+      if (type === 'fotka') {
+        return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="16" rx="2" ry="2" />
+          <circle cx="8.5" cy="9.5" r="1.5" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 20" />
+        </svg>`;
+      }
+      return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+      </svg>`;
+    }
+
+    // Vykreslení celé mřížky 24 okének
+    function renderCalendarGrid() {
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+
+      config.doors.forEach((door) => {
+        const unlocked = canOpenDay(door.day);
+        const isOpened = openedDays.has(door.day);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-label', `Okénko ${door.day}. prosince – ${door.title}`);
+
+        // Vizuální rozlišení zamčeného, odemčeného a již otevřeného okénka
+        let cardClasses =
+          'door-card group relative flex flex-col justify-between text-left rounded-2xl p-4 sm:p-5 min-h-[136px] sm:min-h-[152px] border cursor-pointer focus:outline-none focus:ring-2 focus:ring-gold-300 ';
+
+        if (!unlocked) {
+          cardClasses +=
+            'bg-forest-950/75 text-cream-100/65 border-gold-400/20 shadow-door hover:border-gold-400/40';
+        } else if (isOpened) {
+          cardClasses +=
+            'bg-cream-100 text-forest-950 border-gold-500/60 shadow-cozy hover:border-gold-500';
+        } else {
+          cardClasses +=
+            'bg-gradient-to-br from-cream-50 to-cream-200 text-forest-950 border-gold-400 shadow-cozy ring-2 ring-gold-400/40';
+        }
+
+        btn.className = cardClasses;
+
+        const statusBadge = !unlocked
+          ? `<span class="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-cream-100/75">
+               <svg class="w-3 h-3 text-gold-300/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+               </svg>
+               Zamčeno
+             </span>`
+          : isOpened
+            ? `<span class="inline-flex items-center rounded-full bg-forest-900/10 text-forest-800 px-2.5 py-0.5 text-[11px] font-semibold">
+                 Otevřeno
+               </span>`
+            : `<span class="inline-flex items-center rounded-full bg-berry-600 text-white px-2.5 py-0.5 text-[11px] font-semibold shadow-xs">
+                 Připraveno
+               </span>`;
+
+        const typeColorClass = !unlocked
+          ? 'text-gold-300/80'
+          : door.type === 'poukaz'
+            ? 'text-gold-600'
+            : door.type === 'fotka'
+              ? 'text-berry-600'
+              : 'text-forest-800';
+
+        btn.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="font-display text-3xl sm:text-4xl font-bold leading-none ${
+                  !unlocked ? 'text-gold-300/90' : 'text-forest-950'
+                }">${door.day}</span>
+                <span class="block text-[11px] font-medium mt-1 ${
+                  !unlocked ? 'text-cream-100/55' : 'text-forest-800/70'
+                }">${door.day}. 12.</span>
+              </div>
+              ${statusBadge}
+            </div>
+
+            <p class="mt-3 text-xs sm:text-sm font-semibold leading-snug line-clamp-2 ${
+              !unlocked ? 'text-cream-100/75' : 'text-forest-900'
+            }">
+              ${unlocked || previewAllDays ? escapeHtml(door.title) : `Překvapení na ${door.day}. prosince`}
+            </p>
+          </div>
+
+          <div class="mt-3 pt-2.5 border-t ${
+            !unlocked ? 'border-white/10' : 'border-cream-300/70'
+          } flex items-center justify-between text-[11px] font-medium ${typeColorClass}">
+            <span class="inline-flex items-center gap-1.5">
+              ${getTypeIconSvg(door.type, 'w-3.5 h-3.5')}
+              <span>${TYPE_LABELS[door.type] || 'Překvapení'}</span>
+            </span>
+            <span class="${!unlocked ? 'opacity-65' : 'group-hover:translate-x-0.5 transition-transform'}">
+              ${unlocked ? 'Otevřít →' : 'Od ' + door.day + '. 12.'}
+            </span>
+          </div>
+        `;
+
+        btn.addEventListener('click', () => handleDoorClick(door.day));
+        grid.appendChild(btn);
+      });
+    }
+
+    // Bezpečné escapování HTML řetězců
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Kliknutí na okénko
+    function handleDoorClick(day) {
+      if (!canOpenDay(day)) {
+        showToast(`Okénko č. ${day} se odemkne až ${day}. prosince (nebo v režimu náhledu).`);
+        return;
+      }
+
+      if (!openedDays.has(day)) {
+        openedDays.add(day);
+        saveArray(STORAGE_KEYS.OPENED, openedDays);
+        updateHeaderAndStats();
+        renderCalendarGrid();
+      }
+
+      openDoorModal(day);
+    }
+
+    // Zastavení přehrávání hlasové syntézy při zavření modálu
+    function stopSpeechSynthesis() {
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (err) {
+        // Ignorovat chyby syntézy řeči v omezených prostředích
+      }
+    }
+
+    // Otevření modálního okna s obsahem okénka
+    function openDoorModal(day) {
+      stopSpeechSynthesis();
+      const door = config.doors[day - 1];
+      if (!door) return;
+
+      activeModalDay = day;
+      const modal = document.getElementById('door-modal');
+      document.getElementById('door-modal-day-badge').textContent = `${day}. prosince`;
+      document.getElementById('door-modal-type-badge').textContent = TYPE_LABELS[door.type] || 'Překvapení';
+      document.getElementById('door-modal-title').textContent = door.title;
+
+      const bodyEl = document.getElementById('door-modal-body');
+      let html = '';
+
+      if (door.message) {
+        html += `
+          <div class="rounded-2xl bg-cream-100/90 border border-cream-300 p-4 sm:p-5 text-sm sm:text-base text-forest-900 leading-relaxed whitespace-pre-line">
+            ${escapeHtml(door.message)}
+          </div>
+        `;
+      }
+
+      if (door.type === 'hlasovka') {
+        const transcript = door.voiceTranscript || door.message || 'Krátký vánoční vzkaz.';
+        html += `
+          <div class="rounded-2xl bg-forest-900 text-cream-50 p-5 border border-gold-400/40 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs uppercase tracking-wider font-semibold text-gold-300">Hlasová zpráva</span>
+              <span class="text-xs text-cream-100/70">${door.audioDataUrl ? 'Nahrané audio' : 'Hlasové čtení'}</span>
+            </div>
+
+            ${
+              door.audioDataUrl
+                ? `<audio controls src="${escapeHtml(door.audioDataUrl)}" class="w-full rounded-xl"></audio>`
+                : `<div class="flex flex-wrap items-center gap-3">
+                     <button
+                       id="btn-play-tts"
+                       type="button"
+                       class="inline-flex items-center gap-2 rounded-xl bg-gold-400 hover:bg-gold-300 text-forest-950 font-semibold px-4 py-2.5 text-xs sm:text-sm cursor-pointer transition"
+                     >
+                       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                         <path d="M8 5v14l11-7z" />
+                       </svg>
+                       <span>Přehrát hlasovku</span>
+                     </button>
+                     <button
+                       id="btn-stop-tts"
+                       type="button"
+                       class="rounded-xl bg-forest-800 hover:bg-forest-700 text-cream-100 border border-gold-400/30 px-3.5 py-2.5 text-xs sm:text-sm cursor-pointer transition"
+                     >
+                       Zastavit
+                     </button>
+                   </div>`
+            }
+
+            <p class="text-xs sm:text-sm italic text-cream-100/85 border-t border-white/10 pt-3">
+              „${escapeHtml(transcript)}“
+            </p>
+          </div>
+        `;
+      }
+
+      if (door.type === 'poukaz') {
+        const isRedeemed = redeemedDays.has(day);
+        html += `
+          <div class="rounded-2xl border-2 border-dashed border-gold-500/70 bg-gradient-to-br from-gold-300/20 via-cream-100 to-cream-200/80 p-5 sm:p-6 text-center space-y-3">
+            <span class="inline-block text-[11px] font-bold uppercase tracking-[0.22em] text-gold-600">
+              ✦ Adventní poukaz ✦
+            </span>
+            <h3 class="font-display text-2xl sm:text-3xl font-bold text-forest-950">
+              ${escapeHtml(door.voucherHeadline || door.title)}
+            </h3>
+            ${
+              door.voucherValidity
+                ? `<p class="text-xs sm:text-sm text-forest-800/80">${escapeHtml(door.voucherValidity)}</p>`
+                : ''
+            }
+            <div class="pt-2">
+              <button
+                id="btn-redeem-voucher"
+                type="button"
+                class="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                  isRedeemed
+                    ? 'bg-forest-800 text-gold-300 border border-gold-400/40'
+                    : 'bg-berry-600 hover:bg-berry-700 text-white shadow-sm'
+                }"
+              >
+                <span>${isRedeemed ? '✓ Poukaz označen jako uplatněný' : 'Označit poukaz jako uplatněný'}</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (door.type === 'fotka') {
+        const imgSrc =
+          door.photoUrl ||
+          `https://placehold.co/900x560/173b31/f3d188?text=Spolecna+fotka+${day}.+12.`;
+        html += `
+          <figure class="rounded-2xl overflow-hidden bg-cream-100 border border-cream-300 shadow-sm">
+            <img
+              src="${escapeHtml(imgSrc)}"
+              alt="${escapeHtml(door.photoCaption || door.title)}"
+              onerror="this.onerror=null;this.src='https://placehold.co/900x560/173b31/f3d188?text=Spolecna+fotka+${day}.+12.';"
+              class="w-full max-h-[380px] object-cover bg-forest-900/10"
+            />
+            ${
+              door.photoCaption
+                ? `<figcaption class="px-4 py-3 text-xs sm:text-sm text-forest-800 font-medium text-center border-t border-cream-200">
+                     ${escapeHtml(door.photoCaption)}
+                   </figcaption>`
+                : ''
+            }
+          </figure>
+        `;
+      }
+
+      bodyEl.innerHTML = html;
+
+      // Navázání interakcí uvnitř modálu hlasovky
+      const playBtn = document.getElementById('btn-play-tts');
+      const stopBtn = document.getElementById('btn-stop-tts');
+      if (playBtn) {
+        playBtn.addEventListener('click', () => {
+          if (!('speechSynthesis' in window)) {
+            showToast('Prohlížeč nepodporuje hlasové čtení, text hlasovky je zobrazen níže.');
+            return;
+          }
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(transcript);
+          utter.lang = 'cs-CZ';
+          utter.rate = 0.98;
+          utter.onend = () => showToast('Hlasovka dohrála.');
+          utter.onerror = () => showToast('Hlasové čtení se nepodařilo spustit.');
+          window.speechSynthesis.speak(utter);
+          showToast('Přehrávám hlasovku…');
+        });
+      }
+      if (stopBtn) {
+        stopBtn.addEventListener('click', () => {
+          stopSpeechSynthesis();
+          showToast('Přehrávání zastaveno.');
+        });
+      }
+
+      // Navázání uplatnění poukazu
+      const redeemBtn = document.getElementById('btn-redeem-voucher');
+      if (redeemBtn) {
+        redeemBtn.addEventListener('click', () => {
+          if (redeemedDays.has(day)) {
+            redeemedDays.delete(day);
+            showToast('Označení uplatnění poukazu bylo zrušeno.');
+          } else {
+            redeemedDays.add(day);
+            showToast('Poukaz byl označen jako uplatněný!');
+          }
+          saveArray(STORAGE_KEYS.REDEEMED, redeemedDays);
+          openDoorModal(day);
+        });
+      }
+
+      // Stav tlačítek Předchozí / Další
+      const prevBtn = document.getElementById('btn-prev-door');
+      const nextBtn = document.getElementById('btn-next-door');
+      prevBtn.disabled = day <= 1;
+      nextBtn.disabled = day >= 24;
+      prevBtn.classList.toggle('opacity-40', day <= 1);
+      nextBtn.classList.toggle('opacity-40', day >= 24);
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDoorModal() {
+      stopSpeechSynthesis();
+      const modal = document.getElementById('door-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeModalDay = null;
+    }
+
+    function stepDoorModal(delta) {
+      if (activeModalDay === null) return;
+      const targetDay = activeModalDay + delta;
+      if (targetDay < 1 || targetDay > 24) return;
+      if (!canOpenDay(targetDay)) {
+        showToast(`Okénko č. ${targetDay} zatím není odemčeno.`);
+        return;
+      }
+      handleDoorClick(targetDay);
+    }
+
+    // --- EDITOR KALENDÁŘE ---
+    function populateDaySelect() {
+      const select = document.getElementById('edit-day-select');
+      select.innerHTML = '';
+      for (let d = 1; d <= 24; d++) {
+        const opt = document.createElement('option');
+        opt.value = String(d);
+        const door = config.doors[d - 1];
+        opt.textContent = `${d}. prosince – ${door.title} (${TYPE_LABELS[door.type]})`;
+        select.appendChild(opt);
+      }
+    }
+
+    function updateTypeSpecificFieldsVisibility(type) {
+      document.getElementById('fields-hlasovka').classList.toggle('hidden', type !== 'hlasovka');
+      document.getElementById('fields-poukaz').classList.toggle('hidden', type !== 'poukaz');
+      document.getElementById('fields-fotka').classList.toggle('hidden', type !== 'fotka');
+    }
+
+    function loadDayIntoEditor(day) {
+      const door = config.doors[day - 1];
+      if (!door) return;
+
+      document.getElementById('edit-day-select').value = String(day);
+      document.getElementById('edit-door-title').value = door.title || '';
+      document.getElementById('edit-door-type').value = door.type || 'vzkaz';
+      document.getElementById('edit-door-message').value = door.message || '';
+
+      document.getElementById('edit-voice-transcript').value = door.voiceTranscript || '';
+      pendingAudioDataUrl = door.audioDataUrl || '';
+      updateAudioStatusLabel();
+
+      document.getElementById('edit-voucher-headline').value = door.voucherHeadline || '';
+      document.getElementById('edit-voucher-validity').value = door.voucherValidity || '';
+
+      document.getElementById('edit-photo-url').value = door.photoUrl || '';
+      document.getElementById('edit-photo-caption').value = door.photoCaption || '';
+      document.getElementById('edit-photo-file').value = '';
+
+      updateTypeSpecificFieldsVisibility(door.type || 'vzkaz');
+    }
+
+    function updateAudioStatusLabel() {
+      const label = document.getElementById('audio-status-label');
+      if (isRecording) {
+        label.textContent = 'Probíhá nahrávání…';
+      } else if (pendingAudioDataUrl) {
+        label.textContent = 'Uloženo nahrané audio';
+      } else {
+        label.textContent = 'Žádné nahrané audio (použije se hlasové čtení)';
+      }
+    }
+
+    function saveEditorChangesToModel(showFeedback = true) {
+      const globalTitle = document.getElementById('edit-global-title').value.trim();
+      const globalSubtitle = document.getElementById('edit-global-subtitle').value.trim();
+      if (globalTitle) config.title = globalTitle;
+      if (globalSubtitle) config.subtitle = globalSubtitle;
+
+      const day = Number(document.getElementById('edit-day-select').value) || 1;
+      const door = config.doors[day - 1];
+      const newType = document.getElementById('edit-door-type').value;
+
+      door.title = document.getElementById('edit-door-title').value.trim() || `${day}. prosince`;
+      door.type = newType;
+      door.message = document.getElementById('edit-door-message').value.trim();
+      door.voiceTranscript = document.getElementById('edit-voice-transcript').value.trim();
+      door.audioDataUrl = pendingAudioDataUrl || '';
+      door.voucherHeadline = document.getElementById('edit-voucher-headline').value.trim();
+      door.voucherValidity = document.getElementById('edit-voucher-validity').value.trim();
+      door.photoUrl = document.getElementById('edit-photo-url').value.trim();
+      door.photoCaption = document.getElementById('edit-photo-caption').value.trim();
+
+      saveConfig();
+      populateDaySelect();
+      document.getElementById('edit-day-select').value = String(day);
+      updateHeaderAndStats();
+      renderCalendarGrid();
+
+      if (showFeedback) {
+        showToast(`Uloženy změny pro okénko č. ${day}.`);
+      }
+      return day;
+    }
+
+    function openEditorModal() {
+      document.getElementById('edit-global-title').value = config.title;
+      document.getElementById('edit-global-subtitle').value = config.subtitle;
+      populateDaySelect();
+      loadDayIntoEditor(1);
+
+      const modal = document.getElementById('editor-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditorModal() {
+      stopMediaRecordingIfActive();
+      const modal = document.getElementById('editor-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Nahrávání hlasovky přes MediaRecorder API
+    async function toggleVoiceRecording() {
+      if (isRecording) {
+        stopMediaRecordingIfActive();
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        showToast('Nahrávání z mikrofonu není v tomto prohlížeči podporováno. Můžete použít text hlasovky.');
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) {
+            recordedChunks.push(event.data);
+          }
+        };
+
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            pendingAudioDataUrl = typeof reader.result === 'string' ? reader.result : '';
+            isRecording = false;
+            updateRecordingUi();
+            updateAudioStatusLabel();
+            showToast('Hlasovka byla nahrána. Nezapomeňte kliknout na Uložit změny.');
+          };
+          reader.readAsDataURL(blob);
+          stream.getTracks().forEach((track) => track.stop());
+        };
+
+        mediaRecorder.start();
+        isRecording = true;
+        updateRecordingUi();
+        updateAudioStatusLabel();
+        showToast('Nahrávání spuštěno – mluvte do mikrofonu.');
+      } catch (err) {
+        showToast('Nepodařilo se získat přístup k mikrofonu.');
+      }
+    }
+
+    function stopMediaRecordingIfActive() {
+      if (mediaRecorder && isRecording) {
+        try {
+          mediaRecorder.stop();
+        } catch (err) {
+          // Ignorovat
+        }
+      }
+      isRecording = false;
+      updateRecordingUi();
+    }
+
+    function updateRecordingUi() {
+      const label = document.getElementById('record-voice-label');
+      const dot = document.getElementById('record-dot');
+      if (isRecording) {
+        label.textContent = 'Zastavit nahrávání';
+        dot.classList.add('animate-ping');
+      } else {
+        label.textContent = 'Nahrát hlasovku z mikrofonu';
+        dot.classList.remove('animate-ping');
+      }
+    }
+
+    // Export konfigurace do souboru JSON
+    function exportConfigJson() {
+      try {
+        saveEditorChangesToModel(false);
+        const dataStr = JSON.stringify(config, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'adventni-kalendar-nastaveni.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Konfigurace byla exportována do JSON.');
+      } catch (err) {
+        showToast('Export se nezdařil.');
+      }
+    }
+
+    // Import konfigurace ze souboru JSON
+    function importConfigJson(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(String(e.target.result || ''));
+          if (!parsed || !Array.isArray(parsed.doors) || parsed.doors.length !== 24) {
+            showToast('Soubor JSON nemá platnou strukturu 24 adventních okének.');
+            return;
+          }
+          config = {
+            title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : DEFAULT_CONFIG.title,
+            subtitle:
+              typeof parsed.subtitle === 'string' && parsed.subtitle.trim()
+                ? parsed.subtitle.trim()
+                : DEFAULT_CONFIG.subtitle,
+            doors: parsed.doors.map((d, idx) => ({
+              ...DEFAULT_DOORS[idx],
+              ...d,
+              day: idx + 1,
+            })),
+          };
+          saveConfig();
+          populateDaySelect();
+          loadDayIntoEditor(1);
+          updateHeaderAndStats();
+          renderCalendarGrid();
+          showToast('Kalendář byl úspěšně načten ze souboru JSON.');
+        } catch (err) {
+          showToast('Neplatný soubor JSON.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Generování sněhových vloček
+    function createSnowfall() {
+      const container = document.getElementById('snow-container');
+      if (!container) return;
+      const flakeChars = ['❄', '❅', '•'];
+      const count = 24;
+
+      for (let i = 0; i < count; i++) {
+        const flake = document.createElement('div');
+        flake.className = 'snowflake';
+        flake.textContent = flakeChars[i % flakeChars.length];
+        const size = 10 + (i % 4) * 4;
+        const left = (i * 4.2) % 100;
+        const duration = 11 + (i % 7) * 2.5;
+        const delay = -((i * 1.9) % 12);
+
+        flake.style.left = `${left}%`;
+        flake.style.fontSize = `${size}px`;
+        flake.style.animationDuration = `${duration}s`;
+        flake.style.animationDelay = `${delay}s`;
+        container.appendChild(flake);
+      }
+    }
+
+    // Registrace posluchačů událostí
+    function bindEvents() {
+      document.getElementById('btn-toggle-preview').addEventListener('click', () => {
+        previewAllDays = !previewAllDays;
+        updateHeaderAndStats();
+        renderCalendarGrid();
+        showToast(
+          previewAllDays
+            ? 'Zapnut režim náhledu – lze otevřít všechna okénka.'
+            : 'Vypnut režim náhledu – platí prosincové datum.'
+        );
+      });
+
+      document.getElementById('btn-close-door').addEventListener('click', closeDoorModal);
+      document.getElementById('btn-done-door').addEventListener('click', closeDoorModal);
+      document.getElementById('btn-prev-door').addEventListener('click', () => stepDoorModal(-1));
+      document.getElementById('btn-next-door').addEventListener('click', () => stepDoorModal(1));
+
+      document.getElementById('door-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'door-modal') closeDoorModal();
+      });
+
+      document.getElementById('btn-open-editor').addEventListener('click', openEditorModal);
+      document.getElementById('btn-close-editor').addEventListener('click', closeEditorModal);
+
+      document.getElementById('editor-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'editor-modal') closeEditorModal();
+      });
+
+      document.getElementById('edit-day-select').addEventListener('change', (e) => {
+        loadDayIntoEditor(Number(e.target.value) || 1);
+      });
+
+      document.getElementById('btn-editor-prev-day').addEventListener('click', () => {
+        const current = Number(document.getElementById('edit-day-select').value) || 1;
+        if (current > 1) loadDayIntoEditor(current - 1);
+      });
+
+      document.getElementById('btn-editor-next-day').addEventListener('click', () => {
+        const current = Number(document.getElementById('edit-day-select').value) || 1;
+        if (current < 24) loadDayIntoEditor(current + 1);
+      });
+
+      document.getElementById('edit-door-type').addEventListener('change', (e) => {
+        updateTypeSpecificFieldsVisibility(e.target.value);
+      });
+
+      document.getElementById('btn-record-voice').addEventListener('click', toggleVoiceRecording);
+      document.getElementById('btn-clear-audio').addEventListener('click', () => {
+        pendingAudioDataUrl = '';
+        updateAudioStatusLabel();
+        showToast('Nahrané audio bylo odebráno.');
+      });
+
+      document.getElementById('edit-photo-file').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          if (typeof ev.target.result === 'string') {
+            document.getElementById('edit-photo-url').value = ev.target.result;
+            showToast('Fotka byla načtena do okénka.');
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('btn-save-door').addEventListener('click', () => {
+        saveEditorChangesToModel(true);
+      });
+
+      document.getElementById('btn-preview-current-door').addEventListener('click', () => {
+        const day = saveEditorChangesToModel(false);
+        closeEditorModal();
+        openDoorModal(day);
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', exportConfigJson);
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        importConfigJson(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-reset-opened').addEventListener('click', () => {
+        openedDays.clear();
+        redeemedDays.clear();
+        saveArray(STORAGE_KEYS.OPENED, openedDays);
+        saveArray(STORAGE_KEYS.REDEEMED, redeemedDays);
+        updateHeaderAndStats();
+        renderCalendarGrid();
+        showToast('Seznam otevřených okének byl vynulován.');
+      });
+
+      document.getElementById('btn-reset-defaults').addEventListener('click', () => {
+        config = structuredClone(DEFAULT_CONFIG);
+        saveConfig();
+        populateDaySelect();
+        loadDayIntoEditor(1);
+        updateHeaderAndStats();
+        renderCalendarGrid();
+        showToast('Byl obnoven výchozí obsah všech 24 okének.');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!document.getElementById('door-modal').classList.contains('hidden')) {
+            closeDoorModal();
+          } else if (!document.getElementById('editor-modal').classList.contains('hidden')) {
+            closeEditorModal();
+          }
+        }
+      });
+    }
+
+    // Spuštění aplikace po načtení stránky
+    window.addEventListener('DOMContentLoaded', () => {
+      createSnowfall();
+      updateHeaderAndStats();
+      renderCalendarGrid();
+      bindEvents();
+    });
+  </script>
+</body>
+</html>
