@@ -1273,7 +1273,7 @@ posilam pusu na kebulu`,
       const bodyEl = document.getElementById('door-modal-body');
       let html = '';
 
-      if (door.message) {
+      if (door.message && door.day !== 24) {
         html += `
           <div class="rounded-2xl bg-cream-100/90 border border-cream-300 p-4 sm:p-5 text-sm sm:text-base text-forest-900 leading-relaxed whitespace-pre-line">
             ${escapeHtml(door.message)}
