@@ -1285,12 +1285,8 @@
         `;
       }
       
-      if (door.day === 24 && door.message) {
-  html += `
-    <div class="rounded-2xl bg-cream-100/90 border border-cream-300 p-4 sm:p-5 text-sm sm:text-base text-forest-900 leading-relaxed" style="white-space: pre-wrap;">
-      ${escapeHtml(door.message)}
-    </div>
-  `;
+if (door.day === 24 && door.message) {
+  html += `<div class="rounded-2xl bg-cream-100/90 border border-cream-300 p-4 sm:p-5 text-sm sm:text-base text-forest-900 leading-relaxed" style="white-space: pre-line;">${escapeHtml(door.message.trim())}</div>`;
 }
 
       if (door.type === 'poukaz') {
